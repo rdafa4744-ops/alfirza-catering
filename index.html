@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ALFIRZA Dashboard" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="logo-alfirza.png" />
+  <title>ALFIRZA catering - Dashboard Keuangan</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Chart.js & jsPDF -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- Banner / Hero Header -->
+    <section class="hero-banner">
+      <div class="hero-content">
+        <div class="hero-image-box">
+          <img id="brandLogo" src="logo-alfirza.png" alt="Logo ALFIRZA catering" />
+          <label for="logoUpload" class="btn-upload-logo" title="Ganti gambar dari perangkat">
+            Ganti Logo
+          </label>
+          <input type="file" id="logoUpload" accept="image/*" class="hidden" />
+        </div>
+
+        <div class="hero-text">
+          <span class="hero-badge" id="syncStatus">○ Menghubungkan...</span>
+          <h1 id="brandTitle" contenteditable="true" title="Klik untuk mengedit judul">
+            ALFIRZA catering
+          </h1>
+          <p id="brandSubtitle" contenteditable="true" title="Klik untuk mengedit deskripsi">
+            Sistem Pembukuan & Manajemen Keuangan
+          </p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btnExportPDF" type="button" class="btn btn-primary-outline">Export PDF</button>
+        <button id="btnExport" type="button" class="btn btn-light-outline">Export CSV</button>
+        <button id="btnReset" type="button" class="btn btn-danger">Hapus Semua</button>
+      </div>
+    </section>
+
+    <!-- Tombol Pembuka Pop-Up Menu Kiri -->
+    <div class="top-menu-bar">
+      <button type="button" id="btnOpenDrawer" class="btn-drawer-toggle" aria-label="Buka Menu">
+        <span class="hamburger-icon">☰</span>
+        <span>Menu Navigasi</span>
+      </button>
+      <span class="active-page-label" id="activePageLabel">Dashboard</span>
+    </div>
+
+    <!-- Overlay Gelap (Menutup Pop-Up saat diklik) -->
+    <div id="drawerOverlay" class="drawer-overlay"></div>
+
+    <!-- Sistem Pop-Up Sidebar di Sebelah Kiri -->
+    <aside id="leftDrawer" class="left-drawer" aria-hidden="true">
+      <div class="drawer-header">
+        <div class="drawer-brand">
+          <img id="drawerLogo" src="logo-alfirza.png" alt="Logo ALFIRZA catering" />
+          <div>
+            <strong>ALFIRZA catering</strong>
+            <small>Panel Keuangan</small>
+          </div>
+        </div>
+        <button type="button" id="btnCloseDrawer" class="btn-drawer-close" aria-label="Tutup Menu">✕</button>
+      </div>
+
+      <nav class="drawer-nav">
+        <button type="button" class="nav-btn active" data-view="dashboard" data-label="Dashboard">
+          <span class="nav-icon">📊</span> Dashboard
+        </button>
+        <button type="button" class="nav-btn" data-view="transactions" data-label="Transaksi">
+          <span class="nav-icon">➕</span> Transaksi
+        </button>
+        <button type="button" class="nav-btn" data-view="hpp" data-label="Kalkulator HPP">
+          <span class="nav-icon">🧮</span> Kalkulator HPP
+        </button>
+        <button type="button" class="nav-btn" data-view="reports" data-label="Laporan Keuangan">
+          <span class="nav-icon">📑</span> Laporan Keuangan
+        </button>
+        <button type="button" class="nav-btn" data-view="recap" data-label="Rekapan">
+          <span class="nav-icon">📅</span> Rekapan
+        </button>
+      </nav>
+
+      <div class="drawer-footer">
+        <button type="button" class="drawer-action-btn" onclick="document.getElementById('btnExportPDF').click(); closeDrawer();">
+          📄 Export Mutasi PDF
+        </button>
+        <button type="button" class="drawer-action-btn" onclick="document.getElementById('btnExport').click(); closeDrawer();">
+          📥 Export CSV
+        </button>
+        <button type="button" class="drawer-action-btn danger" onclick="document.getElementById('btnReset').click(); closeDrawer();">
+          🗑️ Hapus Semua Data
+        </button>
+      </div>
+    </aside>
+
+    <!-- =========================================================
+         VIEW 1: DASHBOARD UTAMA
+         ========================================================= -->
+    <main id="viewDashboard" class="view-section">
+      <!-- KPI Cards (6 Kartu: Pemasukan, Pengeluaran, Piutang, Hutang, Laba Bersih, Margin) -->
+      <section class="summary-grid kpi-6">
+        <div class="card card-income">
+          <span class="card-label">Total Pemasukan</span>
+          <h2 id="dashIncome">Rp 0</h2>
+          <small class="card-sub" id="dashIncomeCount">0 transaksi masuk</small>
+        </div>
+        <div class="card card-expense">
+          <span class="card-label">Total Pengeluaran</span>
+          <h2 id="dashExpense">Rp 0</h2>
+          <small class="card-sub" id="dashExpenseCount">0 transaksi keluar</small>
+        </div>
+        <div class="card card-receivable">
+          <span class="card-label">Piutang Pelanggan</span>
+          <h2 id="dashReceivable">Rp 0</h2>
+          <small class="card-sub" id="dashReceivableStatus">Tagihan belum lunas</small>
+        </div>
+        <div class="card card-debt">
+          <span class="card-label">Total Hutang</span>
+          <h2 id="dashDebt">Rp 0</h2>
+          <small class="card-sub" id="dashDebtStatus">Sisa kewajiban aktif</small>
+        </div>
+        <div class="card card-profit" id="dashProfitCard">
+          <span class="card-label">Laba Bersih</span>
+          <h2 id="dashProfit">Rp 0</h2>
+          <small id="dashProfitStatus" class="card-sub">Status: IMPAS (BEP)</small>
+        </div>
+        <div class="card card-slate">
+          <span class="card-label">Margin Untung</span>
+          <h2 id="dashMargin">0%</h2>
+          <small id="dashMarginHealth" class="card-sub">Belum ada pemasukan</small>
+        </div>
+      </section>
+
+      <!-- Ringkasan Dompet & Rasio Biaya -->
+      <section class="wallet-grid">
+        <div class="panel compact-panel">
+          <h3>Saldo per Metode Pembayaran</h3>
+          <div class="wallet-items">
+            <div class="wallet-box">
+              <span class="wallet-name">💵 Tunai / Kas</span>
+              <strong id="walletCash">Rp 0</strong>
+            </div>
+            <div class="wallet-box">
+              <span class="wallet-name">🏦 Transfer Bank</span>
+              <strong id="walletBank">Rp 0</strong>
+            </div>
+            <div class="wallet-box">
+              <span class="wallet-name">📱 QRIS / E-Wallet</span>
+              <strong id="walletEwallet">Rp 0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel compact-panel">
+          <h3>Rasio Biaya Operasional</h3>
+          <div class="ratio-wrapper">
+            <div class="ratio-header">
+              <span>Persentase Pengeluaran terhadap Pemasukan</span>
+              <strong id="ratioPercent">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="ratioBar" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ringkasan Laporan Keuangan di Dashboard -->
+      <section class="panel">
+        <div class="table-header">
+          <h3>Ringkasan Laporan Keuangan</h3>
+          <button type="button" class="btn-link" onclick="switchView('reports')">Buka Detail Laporan →</button>
+        </div>
+        <div class="mini-report-grid">
+          <div class="mini-report-box">
+            <span class="mini-report-title">Neraca — Total Aktiva (Kas + Piutang)</span>
+            <strong id="dashTotalAktiva">Rp 0</strong>
+          </div>
+          <div class="mini-report-box">
+            <span class="mini-report-title">Neraca — Kewajiban (Hutang)</span>
+            <strong id="dashTotalKewajiban" class="text-debt">Rp 0</strong>
+          </div>
+          <div class="mini-report-box">
+            <span class="mini-report-title">Neraca — Ekuitas (Modal Bersih)</span>
+            <strong id="dashTotalEkuitas" class="text-primary">Rp 0</strong>
+          </div>
+          <div class="mini-report-box">
+            <span class="mini-report-title">Arus Kas — Perubahan Bersih</span>
+            <strong id="dashNetCashFlow">Rp 0</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Grafik Dashboard -->
+      <section class="main-grid">
+        <div class="panel">
+          <div class="panel-header-inline">
+            <h3 id="chartTitle">Tren Arus Kas Bulanan</h3>
+            <select id="recapYearSelect" class="select-compact"></select>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="financeChart"></canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header-inline">
+            <h3>Alokasi Pengeluaran</h3>
+            <span class="muted-text">Berdasarkan kategori</span>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="expensePieChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Transaksi Terbaru -->
+      <section class="panel">
+        <div class="table-header">
+          <h3>5 Transaksi Terbaru</h3>
+          <button type="button" class="btn-link" onclick="switchView('transactions')">Lihat Semua →</button>
+        </div>
+        <div class="table-responsive">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Jenis</th>
+                <th>Kategori</th>
+                <th>Metode</th>
+                <th>Keterangan</th>
+                <th class="text-right">Nominal</th>
+              </tr>
+            </thead>
+            <tbody id="recentTableBody"></tbody>
+          </table>
+        </div>
+        <p id="recentEmptyMsg" class="empty-message">Belum ada transaksi yang tercatat.</p>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         VIEW 2: INPUT, EDIT & RIWAYAT TRANSAKSI
+         ========================================================= -->
+    <main id="viewTransactions" class="view-section hidden">
+      <section class="panel">
+        <div class="table-header">
+          <h3 id="formTitle">Tambah Transaksi Baru</h3>
+          <button type="button" id="btnCancelEdit" class="btn btn-light-dark hidden" onclick="cancelEditTransaction()">Batal Edit</button>
+        </div>
+        <form id="transactionForm">
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="type">Jenis Transaksi</label>
+              <select id="type" required>
+                <option value="income">Pemasukan (+)</option>
+                <option value="expense">Pengeluaran (-)</option>
+                <option value="receivable">Piutang Pelanggan (Belum Lunas)</option>
+                <option value="receivable_payment">Pelunasan Piutang Pelanggan</option>
+                <option value="debt">Tambah Hutang (Kewajiban)</option>
+                <option value="debt_payment">Bayar / Cicil Hutang</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="date">Tanggal Transaksi</label>
+              <input type="date" id="date" required />
+            </div>
+
+            <div class="form-group">
+              <label for="method">Metode Pembayaran</label>
+              <select id="method" required>
+                <option value="Tunai">Tunai / Kas</option>
+                <option value="Transfer Bank">Transfer Bank</option>
+                <option value="QRIS / E-Wallet">QRIS / E-Wallet</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="category">Kategori</label>
+              <select id="category" required></select>
+            </div>
+
+            <div class="form-group">
+              <label for="amount">Nominal (Rp)</label>
+              <input type="text" id="amount" inputmode="numeric" pattern="[0-9.]*" placeholder="Contoh: 1.500.000" required />
+            </div>
+          </div>
+
+          <!-- Jatuh Tempo (Muncul untuk Hutang / Piutang) & Foto Nota -->
+          <div class="form-row-2">
+            <div class="form-group" id="dueDateGroup">
+              <label for="dueDate">Tanggal Jatuh Tempo (Opsional)</label>
+              <input type="date" id="dueDate" />
+            </div>
+
+            <div class="form-group">
+              <label for="receiptInput">Foto Nota / Bukti Transfer (Opsional)</label>
+              <input type="file" id="receiptInput" accept="image/*" class="file-input-box" />
+              <small id="receiptStatus" class="muted-text"></small>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="description">Keterangan / Nama Pesanan / Pelanggan / Supplier</label>
+            <input type="text" id="description" placeholder="Contoh: Sisa Tagihan 100 Box Bu Rina / Tempo Ayam Supplier" required />
+          </div>
+
+          <button type="submit" id="btnSubmitTx" class="btn btn-primary btn-block">Simpan Transaksi</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="table-header">
+          <h3>Semua Riwayat Transaksi</h3>
+          <div class="filters">
+            <input type="text" id="searchInput" placeholder="Cari keterangan / kategori..." />
+            <div class="filter-row-2">
+              <select id="filterType">
+                <option value="all">Semua Jenis</option>
+                <option value="income">Pemasukan</option>
+                <option value="expense">Pengeluaran</option>
+                <option value="receivable">Piutang Pelanggan</option>
+                <option value="receivable_payment">Pelunasan Piutang</option>
+                <option value="debt">Tambah Hutang</option>
+                <option value="debt_payment">Bayar Hutang</option>
+              </select>
+              <input type="month" id="filterMonth" />
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Jenis</th>
+                <th>Kategori</th>
+                <th>Metode</th>
+                <th>Keterangan & Tempo</th>
+                <th class="text-right">Nominal</th>
+                <th class="text-center">Nota & Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="transactionTableBody"></tbody>
+          </table>
+        </div>
+        <p id="emptyMessage" class="empty-message">Belum ada data transaksi.</p>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         VIEW 3: KALKULATOR HPP PER PORSI / BOX CATERING
+         ========================================================= -->
+    <main id="viewHpp" class="view-section hidden">
+      <section class="panel">
+        <div class="table-header">
+          <h3>Kalkulator HPP & Harga Jual Catering</h3>
+          <button type="button" class="btn btn-light-dark" onclick="resetHppForm()">Reset Hitungan</button>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="hppMenuName">Nama Paket / Menu</label>
+            <input type="text" id="hppMenuName" placeholder="Contoh: Nasi Box Ayam Bakar Komplit" />
+          </div>
+          <div class="form-group">
+            <label for="hppPortions">Jumlah Porsi / Box</label>
+            <input type="number" id="hppPortions" min="1" value="50" />
+          </div>
+          <div class="form-group">
+            <label for="hppSellingPrice">Rencana Harga Jual / Porsi (Rp)</label>
+            <input type="text" id="hppSellingPrice" inputmode="numeric" placeholder="Contoh: 25.000" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="hppIngredientCost">Total Biaya Bahan Baku Masakan (Rp)</label>
+            <input type="text" id="hppIngredientCost" inputmode="numeric" placeholder="Contoh: 550.000" />
+          </div>
+          <div class="form-group">
+            <label for="hppPackagingCost">Total Biaya Kemasan / Box / Sendok (Rp)</label>
+            <input type="text" id="hppPackagingCost" inputmode="numeric" placeholder="Contoh: 100.000" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="hppEnergyCost">Biaya Gas, Listrik & Air (Rp)</label>
+            <input type="text" id="hppEnergyCost" inputmode="numeric" placeholder="Contoh: 50.000" />
+          </div>
+          <div class="form-group">
+            <label for="hppLaborCost">Upah Tim Dapur & Antar (Rp)</label>
+            <input type="text" id="hppLaborCost" inputmode="numeric" placeholder="Contoh: 150.000" />
+          </div>
+        </div>
+
+        <div class="hpp-result-grid">
+          <div class="mini-report-box">
+            <span class="mini-report-title">Total Modal Produksi</span>
+            <strong id="hppTotalCost">Rp 0</strong>
+          </div>
+          <div class="mini-report-box">
+            <span class="mini-report-title">HPP / Modal per Porsi</span>
+            <strong id="hppPerPortion" class="text-debt">Rp 0</strong>
+          </div>
+          <div class="mini-report-box">
+            <span class="mini-report-title">Estimasi Laba Bersih Paket</span>
+            <strong id="hppEstimatedProfit" class="text-primary">Rp 0</strong>
+          </div>
+          <div class="mini-report-box">
+            <span class="mini-report-title">Margin Keuntungan (%)</span>
+            <strong id="hppMarginPercent">0%</strong>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         VIEW 4: LAPORAN KEUANGAN (NERACA, LABA RUGI, BUKU BESAR, ARUS KAS)
+         ========================================================= -->
+    <main id="viewReports" class="view-section hidden">
+      <section class="panel">
+        <div class="table-header">
+          <div class="tab-buttons report-tabs">
+            <button type="button" class="report-tab-btn active" data-report="pnl">Laba Rugi</button>
+            <button type="button" class="report-tab-btn" data-report="balance">Neraca</button>
+            <button type="button" class="report-tab-btn" data-report="ledger">Buku Besar</button>
+            <button type="button" class="report-tab-btn" data-report="cashflow">Arus Kas</button>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="exportMutasiPDF()">Unduh Mutasi PDF</button>
+        </div>
+
+        <div id="reportPnl" class="report-view">
+          <h3>Laporan Laba Rugi</h3>
+          <div class="table-responsive">
+            <table class="recap-table">
+              <thead>
+                <tr>
+                  <th>Komponen</th>
+                  <th class="text-right">Jumlah</th>
+                </tr>
+              </thead>
+              <tbody id="pnlTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="reportBalance" class="report-view hidden">
+          <h3>Laporan Neraca Keuangan</h3>
+          <div class="balance-grid">
+            <div>
+              <h4 class="sub-heading">Aktiva (Aset)</h4>
+              <table class="recap-table">
+                <tbody id="balanceAktivaBody"></tbody>
+              </table>
+            </div>
+            <div>
+              <h4 class="sub-heading">Kewajiban & Ekuitas (Pasiva)</h4>
+              <table class="recap-table">
+                <tbody id="balancePasivaBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="reportLedger" class="report-view hidden">
+          <h3>Buku Besar (Mutasi & Saldo Berjalan)</h3>
+          <div class="table-responsive">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Keterangan</th>
+                  <th>Kategori</th>
+                  <th class="text-right">Debit (Masuk)</th>
+                  <th class="text-right">Kredit (Keluar)</th>
+                  <th class="text-right">Saldo Kas</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody"></tbody>
+            </table>
+          </div>
+          <p id="ledgerEmptyMsg" class="empty-message">Belum ada data mutasi buku besar.</p>
+        </div>
+
+        <div id="reportCashflow" class="report-view hidden">
+          <h3>Laporan Arus Kas (Cash Flow)</h3>
+          <div class="table-responsive">
+            <table class="recap-table">
+              <thead>
+                <tr>
+                  <th>Aktivitas Arus Kas</th>
+                  <th class="text-right">Nominal</th>
+                </tr>
+              </thead>
+              <tbody id="cashflowTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         VIEW 5: REKAPAN BULANAN & TAHUNAN
+         ========================================================= -->
+    <main id="viewRecap" class="view-section hidden">
+      <section class="panel">
+        <div class="table-header">
+          <div class="tab-buttons">
+            <button type="button" class="tab-btn active" data-tab="monthly">Rekapan Bulanan</button>
+            <button type="button" class="tab-btn" data-tab="yearly">Rekapan Tahunan</button>
+          </div>
+          <span id="recapSubtitle" class="muted-text">Menampilkan rincian per bulan</span>
+        </div>
+
+        <div id="monthlyRecapView" class="table-responsive">
+          <table class="recap-table">
+            <thead>
+              <tr>
+                <th>Bulan</th>
+                <th class="text-right">Pemasukan</th>
+                <th class="text-right">Pengeluaran</th>
+                <th class="text-right">Untung / Rugi</th>
+                <th class="text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="yearlyRecapView" class="table-responsive hidden">
+          <table class="recap-table">
+            <thead>
+              <tr>
+                <th>Tahun</th>
+                <th class="text-right">Total Pemasukan</th>
+                <th class="text-right">Total Pengeluaran</th>
+                <th class="text-right">Untung / Rugi</th>
+                <th class="text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="yearlyTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Pratinjau Foto Nota / Bukti Transfer -->
+  <div id="receiptModal" class="modal-backdrop hidden" onclick="closeReceiptModal(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="receiptModalTitle">Lampiran Nota / Bukti</strong>
+        <button type="button" class="btn-modal-close" onclick="closeReceiptModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <img id="receiptModalImg" src="" alt="Foto Nota" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
