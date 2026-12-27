@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ALFIRZA catering" />
+  <meta name="theme-color" content="#0f7b4f" />
+  <link rel="apple-touch-icon" href="logo-alfirza.png" />
+  <title>ALFIRZA catering — Pembukuan Keuangan</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Chart.js & jsPDF -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body class="login-open">
+  <!-- =========================================================
+       LAYAR PILIH USAHA (SEPERTI LOGIN TANPA PASSWORD)
+       ========================================================= -->
+  <section id="bizLoginScreen" class="login-screen">
+    <div class="login-wrap">
+      <div class="login-head">
+        <button type="button" id="btnLoginClose" class="login-back-btn hidden" onclick="closeBizLogin()">‹ Kembali</button>
+        <img src="logo-alfirza.png" alt="Logo ALFIRZA" class="login-logo" onerror="this.style.display='none'" />
+        <h1>ALFIRZA catering</h1>
+        <p>Pilih usaha untuk masuk · <span id="bizCountLabel">Memuat...</span></p>
+      </div>
+
+      <div id="bizAccountList" class="login-list"></div>
+
+      <button type="button" class="btn-register-biz" onclick="openBizModal(null, 'login')">
+        <span class="reg-plus">+</span>
+        <span>Daftar Usaha Baru</span>
+      </button>
+
+      <label class="remember-row">
+        <input type="checkbox" id="chkRememberBiz" />
+        <span>Langsung masuk ke usaha terakhir saat web dibuka</span>
+      </label>
+
+      <div class="login-foot">Tanpa password · Tersinkron otomatis ke Firebase</div>
+    </div>
+  </section>
+
+  <!-- TOPBAR: Tombol Dashboard menempel di pojok kiri atas -->
+  <header class="topbar">
+    <button type="button" id="btnDashboardToggle" class="dashboard-corner-btn" aria-label="Buka Menu Dashboard">
+      <span class="hamburger-icon">☰</span>
+      <span>Dashboard</span>
+    </button>
+
+    <div class="topbar-title-wrap">
+      <strong id="headerTitle">Beranda</strong>
+      <span id="syncBadge" class="sync-dot offline" title="Status Koneksi Database">●</span>
+    </div>
+
+    <div class="topbar-right">
+      <button type="button" id="btnSwitchBizTop" class="top-biz-btn" onclick="openBizLogin()" title="Ganti / Tambah Usaha">
+        <span id="topBizDot" class="biz-dot"></span>
+        <span id="topBizName" class="top-biz-text">Usaha</span>
+        <span class="switch-ico">⇄</span>
+      </button>
+      <button type="button" class="bell-btn" aria-label="Pengingat" onclick="navigate('pengingat')">
+        <span>🔔</span>
+        <span id="bellBadge" class="bell-badge hidden">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- BACKDROP DRAWER (HP) -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="toggleDrawer(false)"></div>
+
+  <!-- SIDEBAR / DRAWER NAVIGASI -->
+  <aside id="sideDrawer" class="side-drawer">
+    <div class="drawer-brand">
+      <img src="logo-alfirza.png" alt="Logo" class="drawer-logo" onerror="this.style.display='none'" />
+      <div class="drawer-brand-text">
+        <strong>ALFIRZA</strong>
+        <small id="drawerSubName">Multi Usaha</small>
+      </div>
+      <button type="button" class="drawer-close-btn" onclick="toggleDrawer(false)" aria-label="Tutup Menu">✕</button>
+    </div>
+
+    <div class="drawer-biz-card" onclick="openBizLogin()">
+      <div id="drawerBizAvatar" class="mini-avatar">U</div>
+      <div class="drawer-biz-info">
+        <strong id="drawerBizName">Pilih Usaha</strong>
+        <small id="drawerBizSub">Ketuk untuk ganti / daftar baru</small>
+      </div>
+      <span class="switch-ico">⇄</span>
+    </div>
+
+    <nav class="drawer-menu">
+      <div class="drawer-group">UTAMA</div>
+      <button type="button" class="nav-item active" data-view="home"><span>🏠</span><span>Beranda</span></button>
+      <button type="button" class="nav-item" data-view="kasbon"><span>👥</span><span>Kasbon & Tagihan</span><span id="navKasbonBadge" class="nav-badge hidden">0</span></button>
+      <button type="button" class="nav-item" data-view="pengingat"><span>🔔</span><span>Pengingat</span><span id="navRemBadge" class="nav-badge hidden">0</span></button>
+
+      <div class="drawer-group">LAPORAN TERPISAH</div>
+      <button type="button" class="nav-item" data-view="laporan"><span>📊</span><span>Ringkasan Laporan</span></button>
+      <button type="button" class="nav-item" data-view="saldo"><span>💳</span><span>Saldo Metode Bayar</span></button>
+      <button type="button" class="nav-item" data-view="neraca"><span>⚖️</span><span>Neraca & Arus Kas</span></button>
+      <button type="button" class="nav-item" data-view="riwayat"><span>📋</span><span>Buku Besar & Catatan</span></button>
+
+      <div class="drawer-group">ALAT & USAHA</div>
+      <button type="button" class="nav-item" data-view="hpp"><span>🧮</span><span>Kalkulator HPP</span></button>
+      <button type="button" class="nav-item" data-view="pengaturan"><span>🏪</span><span>Kelola Usaha & Export</span></button>
+    </nav>
+  </aside>
+
+  <!-- KONTEN UTAMA -->
+  <div class="main-wrapper">
+    <div id="activeUnitStrip" class="active-unit-strip" onclick="openBizLogin()">
+      <div class="strip-left">
+        <span id="stripBizDot" class="biz-dot lg"></span>
+        <div class="strip-text">
+          <strong id="stripBizName">Semua Usaha</strong>
+          <small id="stripBizSub">Gabungan seluruh usaha</small>
+        </div>
+      </div>
+      <span class="strip-action">⇄ Ganti Usaha</span>
+    </div>
+
+    <!-- =========================================================
+         1. BERANDA
+         ========================================================= -->
+    <main id="view-home" class="page-view">
+      <section class="hero-card">
+        <div class="hero-row">
+          <span id="homePeriodLabel" class="hero-sub">Untung hari ini</span>
+          <span id="homePendingBadge" class="hero-chip" onclick="navigate('kasbon')">Kasbon: Rp 0</span>
+        </div>
+        <h1 id="homeProfit">Rp 0</h1>
+        <div class="hero-split">
+          <div>
+            <small>Pemasukan</small>
+            <strong id="homeIncome">Rp 0</strong>
+          </div>
+          <div>
+            <small>Pengeluaran</small>
+            <strong id="homeExpense">Rp 0</strong>
+          </div>
+        </div>
+      </section>
+
+      <div id="homeReminderStrip" class="alert-strip hidden" onclick="navigate('pengingat')"></div>
+
+      <section class="action-grid-2">
+        <button type="button" class="act-btn act-in" onclick="openTxModal('income')">
+          <span class="act-icon">+</span>
+          <div>
+            <strong>Catat Masuk</strong>
+            <small>Order / Pelunasan</small>
+          </div>
+        </button>
+        <button type="button" class="act-btn act-out" onclick="openTxModal('expense')">
+          <span class="act-icon">−</span>
+          <div>
+            <strong>Catat Keluar</strong>
+            <small>Gas, Gaji, Bensin, dll</small>
+          </div>
+        </button>
+      </section>
+
+      <form id="quickNoteForm" class="quick-bar">
+        <span id="quickUnitTag" class="quick-unit-tag">U1</span>
+        <input type="text" id="quickNoteInput" placeholder="Cepat: keluar 35rb gas / masuk 150rb nasi" autocomplete="off" />
+        <button type="submit" class="quick-send">Simpan</button>
+      </form>
+
+      <section class="shortcut-grid">
+        <button type="button" class="sc-card" onclick="openTxModal('receivable')">
+          <span class="sc-ico green">👤</span>
+          <strong>+ Kasbon</strong>
+        </button>
+        <button type="button" class="sc-card" onclick="openTxModal('debt')">
+          <span class="sc-ico red">🧾</span>
+          <strong>+ Hutang</strong>
+        </button>
+        <button type="button" class="sc-card" onclick="navigate('laporan')">
+          <span class="sc-ico blue">📊</span>
+          <strong>Grafik</strong>
+        </button>
+        <button type="button" class="sc-card" onclick="navigate('saldo')">
+          <span class="sc-ico amber">💳</span>
+          <strong>Saldo Bayar</strong>
+        </button>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         2. DATA KASBON PELANGGAN & TAGIHAN USAHA
+         ========================================================= -->
+    <main id="view-kasbon" class="page-view hidden">
+      <div class="page-head">
+        <div>
+          <h2>Kasbon & Tagihan</h2>
+          <small class="muted">Piutang pelanggan, jatuh tempo & tagih WA</small>
+        </div>
+        <div class="head-btns">
+          <button type="button" class="btn-sm green" onclick="openTxModal('receivable')">+ Kasbon</button>
+          <button type="button" class="btn-sm light" onclick="openTxModal('debt')">+ Hutang</button>
+        </div>
+      </div>
+
+      <section class="summary-3-grid">
+        <div class="stat-box clickable" onclick="setKasbonTab('receivable')">
+          <small>Kasbon Pelanggan</small>
+          <strong id="kasbonSumRec" class="text-red">Rp 0</strong>
+          <span id="kasbonCountRec" class="tiny">0 aktif</span>
+        </div>
+        <div class="stat-box clickable" onclick="setKasbonTab('debt')">
+          <small>Hutang Usaha</small>
+          <strong id="kasbonSumDebt" class="text-amber">Rp 0</strong>
+          <span id="kasbonCountDebt" class="tiny">0 aktif</span>
+        </div>
+        <div class="stat-box clickable" onclick="setKasbonStatus('due')">
+          <small>Jatuh Tempo</small>
+          <strong id="kasbonDueCount" class="text-red">0</strong>
+          <span class="tiny">Hari ini / lewat</span>
+        </div>
+      </section>
+
+      <div class="chip-row" id="kasbonSubTabs">
+        <button type="button" class="chip active" data-ktab="all">Semua</button>
+        <button type="button" class="chip" data-ktab="receivable">Kasbon Pelanggan</button>
+        <button type="button" class="chip" data-ktab="debt">Tagihan/Hutang Usaha</button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-row tight" id="kasbonStatusTabs">
+          <button type="button" class="chip-sm active" data-kstatus="unpaid">Belum Lunas</button>
+          <button type="button" class="chip-sm" data-kstatus="due">Tempo/Lewat</button>
+          <button type="button" class="chip-sm" data-kstatus="paid">Lunas</button>
+        </div>
+        <input type="text" id="kasbonSearch" class="input-compact" placeholder="Cari nama / keterangan..." />
+      </div>
+
+      <div id="kasbonListContainer" class="card-list"></div>
+    </main>
+
+    <!-- =========================================================
+         3. RINGKASAN LAPORAN (2 GRAFIK BULAT + TABEL PERBANDINGAN)
+         ========================================================= -->
+    <main id="view-laporan" class="page-view hidden">
+      <div class="page-head">
+        <div>
+          <h2>Ringkasan Laporan</h2>
+          <small class="muted">Grafik bulat pemasukan & pengeluaran per kategori</small>
+        </div>
+        <select id="reportPeriodSelect" class="select-compact">
+          <option value="today">Hari Ini</option>
+          <option value="7d">7 Hari</option>
+          <option value="thisMonth" selected>Bulan Ini</option>
+          <option value="lastMonth">Bulan Lalu</option>
+          <option value="all">Semua Waktu</option>
+        </select>
+      </div>
+
+      <section class="summary-4-grid">
+        <div class="stat-box">
+          <small>Pemasukan</small>
+          <strong id="repTotalIn" class="text-green">Rp 0</strong>
+        </div>
+        <div class="stat-box">
+          <small>Pengeluaran</small>
+          <strong id="repTotalOut" class="text-red">Rp 0</strong>
+        </div>
+        <div class="stat-box">
+          <small>Untung / Rugi</small>
+          <strong id="repTotalProfit">Rp 0</strong>
+        </div>
+        <div class="stat-box">
+          <small>Margin</small>
+          <strong id="repTotalMargin">0%</strong>
+        </div>
+      </section>
+
+      <!-- DUA GRAFIK BULAT TERPISAH -->
+      <div class="laptop-2col">
+        <section class="card">
+          <div class="card-head-row">
+            <h3>🔴 Pengeluaran per Kategori</h3>
+            <span id="expChartTotal" class="chart-total-pill red">Rp 0</span>
+          </div>
+          <div id="expPieWrap" class="chart-wrap">
+            <canvas id="expensePieChart"></canvas>
+          </div>
+          <div id="expPieEmpty" class="chart-empty hidden">Belum ada pengeluaran pada periode ini.</div>
+          <div id="expPieLegend" class="pie-legend"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head-row">
+            <h3>🟢 Pemasukan per Kategori</h3>
+            <span id="incChartTotal" class="chart-total-pill green">Rp 0</span>
+          </div>
+          <div id="incPieWrap" class="chart-wrap">
+            <canvas id="incomePieChart"></canvas>
+          </div>
+          <div id="incPieEmpty" class="chart-empty hidden">Belum ada pemasukan pada periode ini.</div>
+          <div id="incPieLegend" class="pie-legend"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head-row">
+          <h3>Perbandingan Laba Rugi Semua Usaha</h3>
+          <button type="button" class="btn-xs green" onclick="exportMutasiPDF()">Export PDF</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Usaha</th>
+                <th>Masuk</th>
+                <th>Keluar</th>
+                <th>Untung/Rugi</th>
+                <th>Margin</th>
+                <th>Kasbon</th>
+                <th>Hutang</th>
+              </tr>
+            </thead>
+            <tbody id="reportCompareBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         4. SALDO PER METODE PEMBAYARAN
+         ========================================================= -->
+    <main id="view-saldo" class="page-view hidden">
+      <div class="page-head">
+        <div>
+          <h2>Saldo Metode Bayar</h2>
+          <small class="muted">Posisi uang kas di setiap saluran</small>
+        </div>
+      </div>
+
+      <section class="hero-card compact">
+        <small class="hero-sub" id="saldoUnitLabel">Total Uang Kas</small>
+        <h2 id="saldoGrandTotal">Rp 0</h2>
+      </section>
+
+      <section id="saldoGridContainer" class="card-list"></section>
+
+      <section class="card">
+        <h3>Rincian Saldo Semua Usaha</h3>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Usaha</th>
+                <th>Tunai</th>
+                <th>Transfer</th>
+                <th>QRIS</th>
+                <th>Total Kas</th>
+              </tr>
+            </thead>
+            <tbody id="saldoCompareBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         5. NERACA & ARUS KAS
+         ========================================================= -->
+    <main id="view-neraca" class="page-view hidden">
+      <div class="page-head">
+        <div>
+          <h2>Neraca & Arus Kas</h2>
+          <small class="muted" id="neracaUnitSub">Data sesuai usaha aktif</small>
+        </div>
+      </div>
+
+      <div class="laptop-2col">
+        <section class="card">
+          <h3>Neraca Keuangan</h3>
+          <div id="neracaBody"></div>
+        </section>
+
+        <section class="card">
+          <h3>Arus Kas</h3>
+          <div id="cashflowBody"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =========================================================
+         6. BUKU BESAR & RIWAYAT CATATAN
+         ========================================================= -->
+    <main id="view-riwayat" class="page-view hidden">
+      <div class="page-head">
+        <div>
+          <h2>Buku Besar & Catatan</h2>
+          <small class="muted" id="riwayatCount">0 transaksi</small>
+        </div>
+        <button type="button" class="btn-sm green" onclick="openTxModal('income')">+ Catat</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="riwayatSearch" class="input-compact" placeholder="Cari keterangan, kategori (misal: gas, gaji)..." />
+        <div class="form-grid-2">
+          <select id="riwayatTypeFilter" class="select-compact full">
+            <option value="all">Semua Jenis</option>
+            <option value="income">Pemasukan</option>
+            <option value="expense">Pengeluaran</option>
+            <option value="receivable">Kasbon Baru</option>
+            <option value="receivable_payment">Pelunasan Kasbon</option>
+            <option value="debt">Hutang Baru</option>
+            <option value="debt_payment">Bayar Hutang</option>
+          </select>
+          <select id="riwayatCatFilter" class="select-compact full">
+            <option value="all">Semua Kategori</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="riwayatList" class="card-list"></div>
+    </main>
+
+    <!-- =========================================================
+         7. PENGINGAT (PESANAN, TUTUP KAS & JATUH TEMPO)
+         ========================================================= -->
+    <main id="view-pengingat" class="page-view hidden">
+      <div class="page-head">
+        <div>
+          <h2>Pengingat</h2>
+          <small class="muted">Pesanan, tutup kas & jatuh tempo</small>
+        </div>
+        <button type="button" class="btn-sm green" onclick="openRemModal('pesanan')">+ Tambah</button>
+      </div>
+
+      <section class="shortcut-grid cols-2 tight-mb">
+        <button type="button" class="sc-card" onclick="openRemModal('pesanan')">
+          <span class="sc-ico green">🍱</span>
+          <strong>+ Pengingat Pesanan</strong>
+        </button>
+        <button type="button" class="sc-card" onclick="openRemModal('tutup_kas')">
+          <span class="sc-ico amber">💵</span>
+          <strong>+ Pengingat Tutup Kas</strong>
+        </button>
+      </section>
+
+      <section class="card notif-box">
+        <div class="notif-info">
+          <strong>Notifikasi Browser</strong>
+          <small id="notifStatusText" class="muted">Belum aktif (aktif saat web terbuka).</small>
+        </div>
+        <button type="button" id="btnEnableNotif" class="btn-xs green" onclick="requestBrowserNotif()">Aktifkan</button>
+      </section>
+
+      <div class="section-label">OTOMATIS: KASBON / TAGIHAN JATUH TEMPO</div>
+      <div id="reminderAutoDueList" class="card-list tight-mb"></div>
+
+      <div class="section-label">JADWAL PENGINGAT (<span id="reminderActiveCount">0</span>)</div>
+      <div id="reminderCustomList" class="card-list"></div>
+    </main>
+
+    <!-- =========================================================
+         8. KALKULATOR HPP
+         ========================================================= -->
+    <main id="view-hpp" class="page-view hidden">
+      <div class="page-head">
+        <div>
+          <h2>Kalkulator HPP</h2>
+          <small class="muted">Hitung modal porsi & margin paket</small>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="form-grid-2">
+          <div class="fg">
+            <label>Jumlah Porsi / Box</label>
+            <input type="number" id="hppPortions" value="50" min="1" class="input-compact" />
+          </div>
+          <div class="fg">
+            <label>Harga Jual / Porsi (Rp)</label>
+            <input type="text" id="hppSell" inputmode="numeric" placeholder="25.000" class="input-compact" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="fg">
+            <label>Bahan Baku Total (Rp)</label>
+            <input type="text" id="hppIng" inputmode="numeric" placeholder="550.000" class="input-compact" />
+          </div>
+          <div class="fg">
+            <label>Kemasan / Box (Rp)</label>
+            <input type="text" id="hppPack" inputmode="numeric" placeholder="100.000" class="input-compact" />
+          </div>
+        </div>
+        <div class="fg">
+          <label>Gas, Listrik & Tenaga (Rp)</label>
+          <input type="text" id="hppOther" inputmode="numeric" placeholder="150.000" class="input-compact" />
+        </div>
+        <hr class="dashed" />
+        <div class="kv-row"><span>Total Modal</span><strong id="hppTotalCost">Rp 0</strong></div>
+        <div class="kv-row"><span>HPP per Porsi</span><strong id="hppPerUnit" class="text-red">Rp 0</strong></div>
+        <div class="kv-row"><span>Estimasi Untung Paket</span><strong id="hppProfitTotal" class="text-green">Rp 0</strong></div>
+        <div class="kv-row total"><span>Margin Untung</span><strong id="hppMargin">0%</strong></div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         9. KELOLA USAHA & EXPORT
+         ========================================================= -->
+    <main id="view-pengaturan" class="page-view hidden">
+      <div class="page-head">
+        <div>
+          <h2>Kelola Usaha & Export</h2>
+          <small class="muted">Daftar usaha baru, ubah nama & unduh laporan</small>
+        </div>
+        <button type="button" class="btn-sm green" onclick="openBizModal(null, 'settings')">+ Daftar Usaha</button>
+      </div>
+
+      <section class="card">
+        <div class="card-head-row">
+          <h3>Daftar Usaha Terdaftar</h3>
+          <button type="button" class="btn-xs" onclick="openBizLogin()">Layar Pilih Usaha ⇄</button>
+        </div>
+        <div id="bizManageList" class="card-list"></div>
+      </section>
+
+      <section class="card">
+        <h3>Export Laporan</h3>
+        <div class="fg">
+          <label>Pilih Cakupan Export</label>
+          <select id="exportUnitSelect" class="select-compact full"></select>
+        </div>
+        <div class="btn-grid-2">
+          <button type="button" class="btn-block green" onclick="exportMutasiPDF()">Export PDF</button>
+          <button type="button" class="btn-block light" onclick="exportCSV()">Export CSV</button>
+        </div>
+      </section>
+
+      <section class="card danger-zone">
+        <h3>Zona Hati-hati</h3>
+        <small class="muted" style="display:block; margin-bottom:10px;">Menghapus permanen semua transaksi di server Firebase.</small>
+        <button type="button" class="btn-block danger" onclick="resetAllData()">Hapus Semua Transaksi</button>
+      </section>
+    </main>
+  </div>
+
+  <!-- BOTTOM NAV KHUSUS HP -->
+  <nav id="bottomNav" class="bottom-nav">
+    <button type="button" class="bnav active" data-view="home"><span>🏠</span><small>Beranda</small></button>
+    <button type="button" class="bnav" data-view="kasbon"><span>👥</span><small>Kasbon</small></button>
+    <button type="button" class="bnav" data-view="laporan"><span>📊</span><small>Laporan</small></button>
+    <button type="button" class="bnav" data-view="pengingat"><span>🔔</span><small>Pengingat</small></button>
+  </nav>
+
+  <!-- =========================================================
+       MODAL DAFTAR / EDIT USAHA (TANPA PASSWORD)
+       ========================================================= -->
+  <div id="bizModal" class="modal-bg z-top hidden" onclick="closeModalOnBg(event, 'bizModal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="bizModalTitle">Daftar Usaha Baru</strong>
+        <button type="button" class="x-btn" onclick="closeModal('bizModal')">✕</button>
+      </div>
+      <form id="bizForm">
+        <div class="fg">
+          <label>Nama Usaha</label>
+          <input type="text" id="bizNameInput" placeholder="Contoh: ALFIRZA Snack & Kue" class="input-compact" required maxlength="40" />
+        </div>
+        <div class="fg">
+          <label>Keterangan Singkat (Opsional)</label>
+          <input type="text" id="bizSubInput" placeholder="Contoh: Risoles, pastel, kue kotak" class="input-compact" maxlength="60" />
+        </div>
+        <div class="fg">
+          <label>Warna Label</label>
+          <div id="bizColorGroup" class="color-picker-row"></div>
+        </div>
+        <button type="submit" id="btnBizSubmit" class="btn-block green">Daftar & Simpan</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL TAMBAH / EDIT TRANSAKSI
+       ========================================================= -->
+  <div id="txModal" class="modal-bg hidden" onclick="closeModalOnBg(event, 'txModal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="txModalTitle">Catat Transaksi</strong>
+        <button type="button" class="x-btn" onclick="closeModal('txModal')">✕</button>
+      </div>
+      <form id="txForm">
+        <div class="form-grid-2">
+          <div class="fg">
+            <label>Jenis Transaksi</label>
+            <select id="txType" class="select-compact full">
+              <option value="income">Pemasukan (+)</option>
+              <option value="expense">Pengeluaran (−)</option>
+              <option value="receivable">Kasbon Pelanggan</option>
+              <option value="receivable_payment">Pelunasan Kasbon</option>
+              <option value="debt">Tagihan / Hutang Usaha</option>
+              <option value="debt_payment">Bayar Hutang Usaha</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label>Unit Usaha</label>
+            <select id="txUnit" class="select-compact full"></select>
+          </div>
+        </div>
+
+        <div class="fg">
+          <label>Nominal (Rp)</label>
+          <input type="text" id="txAmount" inputmode="numeric" placeholder="50.000" class="input-compact" required />
+        </div>
+
+        <!-- KATEGORI PENGELUARAN / PEMASUKAN (PILIH CEPAT + CUSTOM) -->
+        <div class="fg">
+          <label id="txCatLabel">Kategori</label>
+          <select id="txCategorySelect" class="select-compact full"></select>
+          <div id="txCategoryChips" class="cat-chip-row"></div>
+          <div id="txCategoryCustomWrap" class="hidden" style="margin-top:6px;">
+            <input type="text" id="txCategoryCustom" class="input-compact" placeholder="Tulis nama kategori baru (misal: Es Batu, Sewa Mobil)" maxlength="40" />
+          </div>
+        </div>
+
+        <div class="fg">
+          <label id="txDescLabel">Nama / Keterangan</label>
+          <input type="text" id="txDesc" placeholder="Contoh: Beli gas 3kg / Gaji mbak Rani" class="input-compact" required />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="fg">
+            <label>Tanggal</label>
+            <input type="date" id="txDate" class="input-compact" required />
+          </div>
+          <div class="fg">
+            <label>Metode Bayar</label>
+            <select id="txMethod" class="select-compact full">
+              <option value="Tunai">Tunai</option>
+              <option value="Transfer Bank">Transfer Bank</option>
+              <option value="QRIS / E-Wallet">QRIS / E-Wallet</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="fg" id="txDueGroup">
+          <label>Jatuh Tempo</label>
+          <input type="date" id="txDueDate" class="input-compact" />
+        </div>
+
+        <div class="fg" id="txPhoneGroup">
+          <label>No. WhatsApp Pelanggan / Supplier</label>
+          <input type="tel" id="txPhone" placeholder="Contoh: 081234567890" class="input-compact" />
+        </div>
+
+        <div class="fg">
+          <label>Foto Nota / Bukti (Otomatis dikompres)</label>
+          <input type="file" id="txReceipt" accept="image/*" class="input-compact file-in" />
+          <small id="txReceiptInfo" class="muted"></small>
+        </div>
+
+        <button type="submit" class="btn-block green">Simpan Catatan</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL BAYAR / CICIL KASBON & HUTANG -->
+  <div id="payModal" class="modal-bg hidden" onclick="closeModalOnBg(event, 'payModal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>Catat Pembayaran / Cicilan</strong>
+        <button type="button" class="x-btn" onclick="closeModal('payModal')">✕</button>
+      </div>
+      <div class="pay-summary">
+        <strong id="payTxLabel">-</strong>
+        <small class="muted">Sisa tagihan: <strong id="payTxRemaining" class="text-red">Rp 0</strong></small>
+      </div>
+      <form id="payForm">
+        <div class="fg">
+          <label>Nominal Dibayar (Rp)</label>
+          <input type="text" id="payAmount" inputmode="numeric" class="input-compact" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="fg">
+            <label>Tanggal Bayar</label>
+            <input type="date" id="payDate" class="input-compact" required />
+          </div>
+          <div class="fg">
+            <label>Metode</label>
+            <select id="payMethod" class="select-compact full">
+              <option value="Tunai">Tunai</option>
+              <option value="Transfer Bank">Transfer Bank</option>
+              <option value="QRIS / E-Wallet">QRIS / E-Wallet</option>
+            </select>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Catatan (Opsional)</label>
+          <input type="text" id="payNote" placeholder="Cicilan ke-1 / Lunas" class="input-compact" />
+        </div>
+        <button type="submit" class="btn-block green">Simpan Pembayaran</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT PENGINGAT -->
+  <div id="remModal" class="modal-bg hidden" onclick="closeModalOnBg(event, 'remModal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="remModalTitle">Tambah Pengingat</strong>
+        <button type="button" class="x-btn" onclick="closeModal('remModal')">✕</button>
+      </div>
+      <form id="remForm">
+        <div class="form-grid-2">
+          <div class="fg">
+            <label>Jenis</label>
+            <select id="remType" class="select-compact full">
+              <option value="pesanan">Pesanan Catering</option>
+              <option value="tutup_kas">Tutup Kas</option>
+              <option value="tagih">Tagih Kasbon</option>
+              <option value="belanja">Belanja Bahan</option>
+              <option value="lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label>Unit Usaha</label>
+            <select id="remUnit" class="select-compact full"></select>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Judul Pengingat</label>
+          <input type="text" id="remTitle" placeholder="Contoh: Kirim 40 box Bu Rina" class="input-compact" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="fg">
+            <label>Tanggal</label>
+            <input type="date" id="remDate" class="input-compact" required />
+          </div>
+          <div class="fg">
+            <label>Jam</label>
+            <input type="time" id="remTime" class="input-compact" required />
+          </div>
+        </div>
+        <div class="fg">
+          <label>Ulangi</label>
+          <select id="remRepeat" class="select-compact full">
+            <option value="once">Sekali Saja</option>
+            <option value="daily">Setiap Hari</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Catatan (Alamat / Nominal / Menu)</label>
+          <input type="text" id="remNote" placeholder="Opsional" class="input-compact" />
+        </div>
+        <button type="submit" class="btn-block green">Simpan Pengingat</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PRATINJAU NOTA -->
+  <div id="receiptModal" class="modal-bg hidden" onclick="closeModalOnBg(event, 'receiptModal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="receiptTitle">Foto Nota</strong>
+        <button type="button" class="x-btn" onclick="closeModal('receiptModal')">✕</button>
+      </div>
+      <div style="text-align:center;">
+        <img id="receiptImg" src="" alt="Nota" style="max-width:100%; max-height:68vh; border-radius:10px;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
